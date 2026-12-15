@@ -19,13 +19,13 @@ Sunlight Browser (MD3準拠) の姉妹版として、Material Design 2 の
 import sys
 import json
 from pathlib import Path
-from PyQt6.QtCore import Qt, QUrl, QSize, QTimer, QEvent
-from PyQt6.QtGui import QIcon, QFont, QColor, QStandardItemModel, QStandardItem
+from PyQt6.QtCore import Qt, QUrl, QSize, QTimer
+from PyQt6.QtGui import QFont, QColor
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QToolBar, QLineEdit, QTabWidget,
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QToolButton,
-    QGraphicsDropShadowEffect, QSizePolicy, QLabel, QMenu, QCompleter,
-    QAbstractItemView, QListWidget, QListWidgetItem, QFrame
+    QWidget, QVBoxLayout, QPushButton, QToolButton,
+    QGraphicsDropShadowEffect, QLabel, QMenu,
+    QListWidget, QListWidgetItem
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
@@ -34,7 +34,6 @@ from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineS
 # Material Design 2 カラーパレット
 # MD2は単色のPrimary/Accentカラーを使い、MD3のようなトーナルパレット
 # (surface/on-surface/surface-variant等の淡いグラデーション) を持たない。
-# ここでは Indigo 500 を Primary、Pink A200 を Accent として採用。
 # ----------------------------------------------------------------------
 MD2 = {
     "primary": "#7FA3D1",         # パステル青
@@ -65,6 +64,10 @@ M3 = {
     "fab_radius": 16,             # M3 FABの角丸
 }
 
+_PRIMARY_RGB = ", ".join(
+    str(int(MD2["primary"][i:i + 2], 16)) for i in (1, 3, 5)
+)
+
 
 def elevation(widget, blur=8, y_offset=2, alpha=60):
     """MD2のエレベーション表現: ドロップシャドウで疑似的に再現する"""
@@ -79,7 +82,7 @@ def elevation(widget, blur=8, y_offset=2, alpha=60):
 
 class SuggestListWidget(QListWidget):
     """URLバーのサジェストドロップダウン（MD2スタイル）"""
-    
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
@@ -101,9 +104,7 @@ class SuggestListWidget(QListWidget):
                 color: {MD2["primary_dark"]};
             }}
             QListWidget::item:hover {{
-                background-color: rgba({int(MD2["primary"][1:3], 16)},
-                                       {int(MD2["primary"][3:5], 16)},
-                                       {int(MD2["primary"][5:7], 16)}, 0.08);
+                background-color: rgba({_PRIMARY_RGB}, 0.08);
             }}
         """)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -112,16 +113,16 @@ class SuggestListWidget(QListWidget):
 
 class UrlBarWithSuggest(QLineEdit):
     """サジェスト機能付きURLバー"""
-    
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("urlBar")
         self.setPlaceholderText("URLまたは検索キーワードを入力")
-        
+
         self.suggest_list = SuggestListWidget(self)
         self.suggest_list.itemClicked.connect(self._on_suggest_selected)
         self.suggest_list.hide()
-        
+
         self.history = self._load_history()
         self.bookmarks = [
             "https://www.google.com",
@@ -131,14 +132,14 @@ class UrlBarWithSuggest(QLineEdit):
             "https://www.twitter.com",
             "https://www.reddit.com",
         ]
-        
+
         self.suggest_timer = QTimer()
         self.suggest_timer.setSingleShot(True)
         self.suggest_timer.timeout.connect(self._update_suggestions)
-        
+
         self.textChanged.connect(self._on_text_changed)
         self.returnPressed.connect(self._on_return_pressed)
-    
+
     def _load_history(self) -> list:
         """検索履歴をファイルから読み込む"""
         history_file = Path.home() / ".alba_browser_history"
@@ -149,7 +150,7 @@ class UrlBarWithSuggest(QLineEdit):
             except Exception:
                 return []
         return []
-    
+
     def _save_history(self):
         """検索履歴をファイルに保存"""
         history_file = Path.home() / ".alba_browser_history"
@@ -158,7 +159,7 @@ class UrlBarWithSuggest(QLineEdit):
                 json.dump(self.history[-100:], f, ensure_ascii=False, indent=2)
         except Exception:
             pass
-    
+
     def _on_text_changed(self):
         text = self.text().strip()
         self.suggest_timer.stop()
@@ -166,26 +167,26 @@ class UrlBarWithSuggest(QLineEdit):
             self.suggest_timer.start(200)  # 200msデバウンス
         else:
             self.suggest_list.hide()
-    
+
     def _update_suggestions(self):
         text = self.text().strip().lower()
         if not text:
             self.suggest_list.hide()
             return
-        
+
         self.suggest_list.clear()
         candidates = []
-        
+
         # 履歴からマッチ
         for item in self.history:
             if text in item.lower():
                 candidates.append((item, "履歴"))
-        
+
         # ブックマークからマッチ
         for url in self.bookmarks:
             if text in url.lower():
                 candidates.append((url, "ブックマーク"))
-        
+
         # 重複排除（最初に見つかったものを優先）
         seen = set()
         unique = []
@@ -193,7 +194,7 @@ class UrlBarWithSuggest(QLineEdit):
             if item not in seen:
                 unique.append((item, typ))
                 seen.add(item)
-        
+
         # 表示上限10件
         for item, typ in unique[:10]:
             widget_item = QListWidgetItem()
@@ -201,7 +202,7 @@ class UrlBarWithSuggest(QLineEdit):
             widget_item.setText(f"{label}  [{typ}]")
             widget_item.setData(Qt.ItemDataRole.UserRole, item)
             self.suggest_list.addItem(widget_item)
-        
+
         if self.suggest_list.count() > 0:
             self.suggest_list.setMaximumHeight(min(self.suggest_list.count() * 44, 400))
             self._position_suggest()
@@ -209,23 +210,23 @@ class UrlBarWithSuggest(QLineEdit):
             self.suggest_list.setCurrentRow(0)
         else:
             self.suggest_list.hide()
-    
+
     def _position_suggest(self):
         """サジェストリストをURLバーの下に配置"""
         pos = self.mapToGlobal(self.rect().bottomLeft())
         self.suggest_list.move(pos.x(), pos.y() + 2)
         self.suggest_list.setFixedWidth(self.width())
-    
+
     def _on_suggest_selected(self, item: QListWidgetItem):
         url = item.data(Qt.ItemDataRole.UserRole)
         self.setText(url)
         self.suggest_list.hide()
         self.returnPressed.emit()
-    
+
     def _on_return_pressed(self):
         # 履歴は保存しない（方針：履歴を残さない）
         self.suggest_list.hide()
-    
+
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up):
             if self.suggest_list.isVisible() and self.suggest_list.count() > 0:
@@ -247,7 +248,7 @@ class UrlBarWithSuggest(QLineEdit):
         elif event.key() == Qt.Key.Key_Escape:
             self.suggest_list.hide()
             return
-        
+
         super().keyPressEvent(event)
 
 
@@ -375,33 +376,117 @@ QMenu::item:selected {{
 """
 
 
-SYSTEM_EXT_KEYWORDS = ["佐久間まゆ"]
+# ----------------------------------------------------------------------
+# system-extenshon 設定
+# ----------------------------------------------------------------------
+# 遮断キーワード（この語を含むページ・要素が対象）
+SYSTEM_EXT_KEYWORDS = [
+    "佐久間まゆ", "mayu sakuma", "sakuma mayu",
+    # 代表曲（日・英・表記揺れ）
+    "エヴリデイドリーム", "エブリデイドリーム", "everyday dream",
+    "マイ・スイート・ハネムーン", "マイスイートハネムーン", "my sweet honeymoon",
+    "誰より好きなのに", "dareyori suki nanoni",
+    "love∞destiny", "love destiny",
+    "あいくるしい", "aikurushii",
+    "パステルピンクな恋", "pastel pink na koi",
+    "ギュっとmilky way", "gyutto milky way",
+    "無限l∞pだlove", "mugen loop da love",
+    "home sweet home",
+    "ミライコンパス", "mirai compass",
+    "パジャマジャマ", "pajama jama",
+    "大好きのブーケ", "daisuki no bouquet",
+    "DNA狂詩曲", "DNA Rhapsody", "DNARhapsody", "dna rhapsody",
+    "dnakyousikyoku", "DNAkyousikyoku",
+]
+
+# ほかのキャラ名。ページ内にこれらが含まれる場合、佐久間まゆの画像・動画だけをぼかす。
+# 空のままだと、佐久間まゆを含むページは常にページ全体をブロックする。
+SYSTEM_EXT_OTHERS = [
+    # "例：キャラ名A", "example name b",
+]
 
 SYSTEM_EXT_JS = r"""
 (function () {
   "use strict";
 
   const cfg = window.__ALBA_BLOCK__ || {};
-  const keywords = (cfg.keywords || [])
-    .map(k => String(k).trim().toLowerCase())
-    .filter(Boolean);
+  const norm = s => String(s || "").toLowerCase();
+  const keywords = (cfg.keywords || []).map(k => norm(k).trim()).filter(Boolean);
+  const others = (cfg.others || []).map(k => norm(k).trim()).filter(Boolean);
   if (keywords.length === 0) return;
 
+  const MARK = "data-alba-frost";
+  const MEDIA_SEL = "img, video, iframe";
+  const MAX_CARD_TEXT = 600;   // これより長いコンテナは「1枚のカード」とみなさない
+  const MAX_DEPTH = 5;
+
   function decode(s) {
-    try {
-      return decodeURIComponent(String(s).replace(/\+/g, " "));
-    } catch (e) {
-      return String(s);
+    try { return decodeURIComponent(String(s).replace(/\+/g, " ")); }
+    catch (e) { return String(s); }
+  }
+  function hasKeyword(text) {
+    const t = norm(text);
+    return keywords.some(k => t.includes(k));
+  }
+  function hasOthers(text) {
+    const t = norm(text);
+    return others.some(k => t.includes(k));
+  }
+
+  // 要素自身の属性（alt, title, src など）に佐久間まゆが含まれるか
+  function signatureHit(el) {
+    const attrs = ["alt", "title", "aria-label", "src", "poster", "data-src", "data-title"];
+    let s = attrs.map(a => el.getAttribute(a) || "").join(" ");
+    if (el.tagName === "IFRAME") s += " " + (el.src || "");
+    return hasKeyword(decode(s));
+  }
+
+  // 近くのカード状のコンテナに佐久間まゆの文字があるか
+  function nearbyHit(el) {
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < MAX_DEPTH && node !== document.body; depth++, node = node.parentElement) {
+      const text = node.innerText || node.textContent || "";
+      if (text.length > MAX_CARD_TEXT) break;
+      if (hasKeyword(text) || hasKeyword(decode(node.getAttribute("aria-label") || ""))) return true;
     }
+    return false;
   }
 
-  function isBlocked() {
-    const href = decode(location.href);
-    const title = document.title || "";
-    const target = (href + " " + title).toLowerCase();
-    return keywords.some(k => target.includes(k));
+  function isMayuMedia(el) {
+    return signatureHit(el) || nearbyHit(el);
   }
 
+  // すりガラス風のぼかし（クリックで一時的に解除）
+  function frost(el) {
+    if (el.getAttribute(MARK)) return;
+    el.setAttribute(MARK, "1");
+    el.style.filter = "blur(16px) saturate(110%) brightness(1.05)";
+    el.style.webkitFilter = "blur(16px) saturate(110%) brightness(1.05)";
+    el.style.transition = "filter 0.25s ease";
+    el.style.cursor = "pointer";
+    el.style.borderRadius = "8px";
+
+    if (el.tagName === "VIDEO") {
+      try { el.pause(); } catch (e) {}
+    }
+
+    el.addEventListener("click", function reveal(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      el.style.filter = "none";
+      el.style.webkitFilter = "none";
+      el.style.cursor = "";
+      el.removeEventListener("click", reveal, true);
+    }, true);
+  }
+
+  function scanMedia() {
+    document.querySelectorAll(MEDIA_SEL).forEach(el => {
+      if (!el.getAttribute(MARK) && isMayuMedia(el)) frost(el);
+    });
+  }
+
+  // ページ全体ブロック（他キャラがいない場合）
   function showBlock() {
     if (document.getElementById("alba-block-overlay")) return;
 
@@ -419,6 +504,7 @@ SYSTEM_EXT_JS = r"""
       "font-family:'Roboto',sans-serif", "text-align:center",
       "padding:24px", "box-sizing:border-box"
     ].join(";");
+
     // innerHTMLはTrusted Typesで禁止されることがあるため、DOM APIで組み立てる
     function makeLine(text, style) {
       const el = document.createElement("div");
@@ -436,10 +522,20 @@ SYSTEM_EXT_JS = r"""
   }
 
   function check() {
-    if (isBlocked()) showBlock();
+    const pageText = (document.body ? document.body.innerText : "") + " " +
+                     (document.title || "") + " " + decode(location.href);
+    if (!hasKeyword(pageText)) return;
+
+    if (hasOthers(pageText)) {
+      // ほかのキャラがいる → 佐久間まゆが写っていそうな画像・動画だけぼかす
+      scanMedia();
+    } else {
+      // ほかのキャラがいない → ページ全体をブロック
+      showBlock();
+    }
   }
 
-  // YouTubeなどのSPA遷移に対応：URL変更を監視して再判定
+  // SPA遷移への対応
   const originalPush = history.pushState;
   history.pushState = function () {
     const result = originalPush.apply(this, arguments);
@@ -455,16 +551,32 @@ SYSTEM_EXT_JS = r"""
   window.addEventListener("popstate", check);
   document.addEventListener("yt-navigate-finish", check);
 
+  // 遅延読み込みされる画像・動的追加に対応
+  let scanTimer = null;
+  const observer = new MutationObserver(() => {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(check, 150);
+  });
+  if (document.body) {
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["src", "data-src", "alt", "title", "aria-label"]
+    });
+  }
+
   check();
 })();
 """
 
 
 def load_system_extension(profile: QWebEngineProfile):
-    """system-extenshon（キーワード遮断）をページ読み込み時に注入する"""
+    """system-extenshon（キーワード遮断・局所ぼかし）をページ読み込み時に注入する"""
     source = (
         "window.__ALBA_BLOCK__ = "
-        + json.dumps({"keywords": SYSTEM_EXT_KEYWORDS}, ensure_ascii=False)
+        + json.dumps({"keywords": SYSTEM_EXT_KEYWORDS, "others": SYSTEM_EXT_OTHERS},
+                     ensure_ascii=False)
         + ";\n"
         + SYSTEM_EXT_JS
     )
@@ -655,7 +767,6 @@ class AlbaBrowserMD2(QMainWindow):
 
     def go_home(self):
         self.current_view().setUrl(QUrl("https://www.google.com"))
-    
 
 
 def main():
