@@ -400,10 +400,13 @@ SYSTEM_EXT_KEYWORDS = [
 ]
 
 # ほかのキャラ名。ページ内にこれらが含まれる場合、佐久間まゆの画像・動画だけをぼかす。
-# 空のままだと、佐久間まゆを含むページは常にページ全体をブロックする。
 SYSTEM_EXT_OTHERS = [
     # "例：キャラ名A", "example name b",
 ]
+
+# true にすると、他キャラ名がないページを従来どおりページ全体ブロックする。
+# false（既定）だと、佐久間まゆ関連の画像・動画だけをぼかし、本文は表示したままにする。
+ALLOW_PAGE_BLOCK = False
 
 SYSTEM_EXT_JS = r"""
 (function () {
@@ -413,6 +416,7 @@ SYSTEM_EXT_JS = r"""
   const norm = s => String(s || "").toLowerCase();
   const keywords = (cfg.keywords || []).map(k => norm(k).trim()).filter(Boolean);
   const others = (cfg.others || []).map(k => norm(k).trim()).filter(Boolean);
+  const pageBlock = !!cfg.pageBlock;
   if (keywords.length === 0) return;
 
   const MARK = "data-alba-frost";
@@ -486,7 +490,7 @@ SYSTEM_EXT_JS = r"""
     });
   }
 
-  // ページ全体ブロック（他キャラがいない場合）
+  // ページ全体ブロック（pageBlock が true で、他キャラがいない場合のみ）
   function showBlock() {
     if (document.getElementById("alba-block-overlay")) return;
 
@@ -526,13 +530,13 @@ SYSTEM_EXT_JS = r"""
                      (document.title || "") + " " + decode(location.href);
     if (!hasKeyword(pageText)) return;
 
-    if (hasOthers(pageText)) {
-      // ほかのキャラがいる → 佐久間まゆが写っていそうな画像・動画だけぼかす
-      scanMedia();
-    } else {
-      // ほかのキャラがいない → ページ全体をブロック
+    if (pageBlock && !hasOthers(pageText)) {
+      // 設定がオンで、他キャラがいない → ページ全体をブロック
       showBlock();
+      return;
     }
+    // それ以外 → 佐久間まゆに関係する画像・動画だけぼかす（本文は残す）
+    scanMedia();
   }
 
   // SPA遷移への対応
@@ -575,8 +579,11 @@ def load_system_extension(profile: QWebEngineProfile):
     """system-extenshon（キーワード遮断・局所ぼかし）をページ読み込み時に注入する"""
     source = (
         "window.__ALBA_BLOCK__ = "
-        + json.dumps({"keywords": SYSTEM_EXT_KEYWORDS, "others": SYSTEM_EXT_OTHERS},
-                     ensure_ascii=False)
+        + json.dumps({
+            "keywords": SYSTEM_EXT_KEYWORDS,
+            "others": SYSTEM_EXT_OTHERS,
+            "pageBlock": ALLOW_PAGE_BLOCK,
+        }, ensure_ascii=False)
         + ";\n"
         + SYSTEM_EXT_JS
     )
