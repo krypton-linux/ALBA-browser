@@ -396,7 +396,9 @@ SYSTEM_EXT_KEYWORDS = [
     "パジャマジャマ", "pajama jama",
     "大好きのブーケ", "daisuki no bouquet",
     "DNA狂詩曲", "DNA Rhapsody", "DNARhapsody", "dna rhapsody",
-    "dnakyousikyoku", "DNAkyousikyoku",
+    "dnakyousikyoku", "DNAkyousikyoku", 
+    #-------一番封印しないといけないやつ--------
+    , "大好きのブーケ",
 ]
 
 # ほかのキャラ名。ページ内にこれらが含まれる場合、佐久間まゆの画像・動画だけをぼかす。
