@@ -9,11 +9,12 @@ Sunlight Browser (MD3準拠) の姉妹版として、Material Design 2 の
 エレベーション表現、フローティングアクションボタン等）に準拠させた
 バージョン。
 
-依存パッケージ:
+必須パッケージ:
     pip install PyQt6 PyQt6-WebEngine
 
 実行:
     python3 alba_browser_md2.py
+まゆ消しの権化    
 """
 
 import sys
